@@ -90,3 +90,26 @@ test("analysis updates reuse the same map iframe and bridge the selected zone", 
   listeners.resize();
   assert.equal(frame.style.height, "690px");
 });
+
+
+test("map media resolves relative to the app mount on Streamlit Cloud and custom paths", () => {
+  const html = fs.readFileSync(path.join(frontend, "index.html"), "utf8");
+  const script = html.match(/<script>([\s\S]+)<\/script>/)[1];
+  for (const prefix of ["", "/~/+", "/custom/app"]) {
+    const origin = "https://example.streamlit.app";
+    const host = {innerWidth: 1280, innerHeight: 900, postMessage() {}};
+    const listeners = {};
+    const navigations = [];
+    const frame = {style: {}, contentWindow: {}, set src(value) { navigations.push(value); }};
+    const window = {parent: host, location: {origin, pathname: prefix + "/component/src.map_view.abha_map/index.html"},
+      addEventListener(type, callback) { listeners[type] = callback; }};
+    vm.runInNewContext(script, {window, document: {querySelector: () => frame}, URL});
+    const render = document_url => listeners.message({origin, source: host, data: {
+      type: "streamlit:render", args: {document_url, view: {lens: "overall"}}
+    }});
+    render("/media/map.html");
+    assert.deepEqual(navigations, [origin + prefix + "/media/map.html"]);
+    render("https://external.example/media/map.html");
+    assert.equal(navigations.length, 1);
+  }
+});

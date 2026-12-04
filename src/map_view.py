@@ -273,9 +273,11 @@ def render_map(
     base = str(st.get_option("server.baseUrlPath")).strip("/")
     prefix = f"/{base}" if base else ""
     raster_urls = {
-        key: prefix + assets.add(
+        # The document and rasters are served from the same media directory.
+        # A relative URL retains the Cloud proxy's application mount.
+        key: "./" + assets.add(
             _asset_bytes(path, path.stat().st_mtime_ns), "image/png", f"abha-raster-{key}"
-        )
+        ).rsplit("/", 1)[-1]
         for key, path in RASTER_FILES.items()
     }
     document_url = prefix + assets.add(

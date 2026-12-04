@@ -13,6 +13,21 @@
   <script>
     const frame = document.querySelector("iframe");
     const origin = window.location.origin;
+    // Streamlit Community Cloud mounts the actual app below /~/+/; other
+    // deployments may have a custom baseUrlPath. Derive the mount from the
+    // component's own URL instead of assuming media lives at the origin root.
+    const componentPath = window.location.pathname || "";
+    const componentMarker = componentPath.indexOf("/component/");
+    const appBase = new URL(
+      (componentMarker >= 0 ? componentPath.slice(0, componentMarker) : "") + "/",
+      origin
+    );
+    function resolveMediaUrl(value) {
+      const url = new URL(value, origin);
+      if (url.origin !== origin) return null;
+      const media = url.pathname.match(/\/media\/([^/]+)$/);
+      return media ? new URL("media/" + media[1], appBase) : null;
+    }
     let documentUrl, view, sentView, reportedHeight;
     let mapReady = false;
 
@@ -49,8 +64,8 @@
       if (event.source === window.parent && message.type === "streamlit:render") {
         view = message.args.view;
         if (message.args.document_url !== documentUrl) {
-          const url = new URL(message.args.document_url, origin);
-          if (url.origin !== origin) return;
+          const url = resolveMediaUrl(message.args.document_url);
+          if (!url) return;
           documentUrl = message.args.document_url;
           sentView = undefined;
           mapReady = false;
