@@ -1,0 +1,20 @@
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.coverage
+.DS_Store
+.streamlit/secrets.toml
+arcgis/Index/
+arcgis/ImportLog/
+arcgis/GpMessages/
+*.aprx.lock
+
+# Deployment and local artifacts
+.env
+.env.*
+*.lock
+desktop.ini
+Thumbs.db

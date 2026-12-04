@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Abha map component</title>
+  <style>
+    html, body { margin: 0; padding: 0; }
+    iframe { display: block; width: 100%; border: 0; background: #e8e3da; }
+  </style>
+</head>
+<body>
+  <iframe title="Abha neighborhood map"></iframe>
+  <script>
+    const frame = document.querySelector("iframe");
+    const origin = window.location.origin;
+    let documentUrl, view, sentView, reportedHeight;
+    let mapReady = false;
+
+    function sendToStreamlit(type, data) {
+      window.parent.postMessage({isStreamlitMessage: true, type, ...data}, origin);
+    }
+
+    function resize() {
+      const availableHeight = window.parent.innerHeight;
+      const availableWidth = window.parent.innerWidth;
+      const height = availableWidth >= 1000 ? 690 : Math.round(
+        availableWidth < 640
+          ? Math.max(320, Math.min(455, availableHeight * 0.56))
+          : Math.max(400, Math.min(560, availableHeight * 0.64))
+      );
+      if (height !== reportedHeight) {
+        frame.style.height = height + "px";
+        reportedHeight = height;
+        sendToStreamlit("streamlit:setFrameHeight", {height});
+      }
+    }
+
+    function sendView() {
+      const serialized = JSON.stringify(view);
+      if (mapReady && view && sentView !== serialized) {
+        frame.contentWindow.postMessage({type: "abha:view", view}, origin);
+        sentView = serialized;
+      }
+    }
+
+    window.addEventListener("message", event => {
+      if (event.origin !== origin || !event.data) return;
+      const message = event.data;
+      if (event.source === window.parent && message.type === "streamlit:render") {
+        view = message.args.view;
+        if (message.args.document_url !== documentUrl) {
+          const url = new URL(message.args.document_url, origin);
+          if (url.origin !== origin) return;
+          documentUrl = message.args.document_url;
+          sentView = undefined;
+          mapReady = false;
+          frame.src = url.href;
+        }
+        resize();
+        sendView();
+      }
+      if (event.source !== frame.contentWindow) return;
+      if (message.type === "abha:ready") {
+        mapReady = true;
+        sendView();
+      } else if (message.type === "abha:selection") {
+        sendToStreamlit("streamlit:setComponentValue", {value: message.selection, dataType: "json"});
+      }
+    });
+    window.addEventListener("resize", resize);
+    sendToStreamlit("streamlit:componentReady", {apiVersion: 1});
+    resize();
+  </script>
+</body>
+</html>
